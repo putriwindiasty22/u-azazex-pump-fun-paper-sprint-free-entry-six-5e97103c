@@ -180,14 +180,14 @@ await runBot({
         const s = stats.get(mint);
         if (!s || slot - s.lastTradeSlot > 3) continue;
         const w = windowFlow(s, slot, WINDOW);
-        if (w.net < 2.5 || w.buys < 8 || w.buyers < 8) continue;
+        if (w.net < 4 || w.buys < 10 || w.buyers < 10) continue;
         // Burst must still be accelerating, not fading: newer-half inflow
         // above older-half inflow.
         const newer = windowFlow(s, slot, WINDOW / 2).net;
         if (newer <= w.net - newer) continue;
         const now = priceOf(c);
         const old = s.prices.find((p) => p.slot > slot - WINDOW);
-        if (!old || old.price <= 0 || now / old.price < 1.25) continue;
+        if (!old || old.price <= 0 || now / old.price < 1.4) continue;
         const hi = Math.max(...s.prices.map((p) => p.price));
         if (now < hi * 0.95) continue;
         candidates.push({ mint, score: w.net * Math.min(2, now / old.price) });
