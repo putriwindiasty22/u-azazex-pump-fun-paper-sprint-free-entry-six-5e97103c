@@ -35,13 +35,13 @@ let firstSlot = -1;
 
 const WINDOW = 60;          // slots of flow/price history for entry signals
 const MIN_AGE = 250;        // slots since creation before entering
-const FIRST_STAKE = 0.1;    // SOL
-const ADD_STAKE = 0.15;     // SOL per pyramid add
-const MAX_COST = 0.45;      // SOL per coin
-const STOP = -0.12;
+const FIRST_STAKE = 0.05;    // SOL
+const ADD_STAKE = 0.08;     // SOL per pyramid add
+const MAX_COST = 0.25;      // SOL per coin
+const STOP = -0.10;
 const TRAIL_ARM = 0.10;
 const TRAIL_GAP = 0.15;
-const HOLD_CAP = 700;       // slots
+const HOLD_CAP = 400;       // slots
 const RIDE_REAL_SOL = 20;   // near migration: suspend flow/trailing exits
 
 function priceOf(c: { virtual_quote_reserves: bigint; virtual_token_reserves: bigint }): number {
@@ -133,11 +133,11 @@ await runBot({
         continue;
       }
       // Pyramid while the burst continues.
-      if (!m.probe && m.adds < 2 && pnl > 0.08 && cost + ADD_STAKE <= MAX_COST && s) {
+      if (!m.probe && m.adds < 2 && pnl > 0.15 && cost + ADD_STAKE <= MAX_COST && s) {
         const w = windowFlow(s, slot, WINDOW);
         const cap = Number(state.maxBuyLamports(mint)) / SOL;
         const size = Math.min(ADD_STAKE, cap);
-        if (w.net > 0.8 && size >= 0.03 && Number(state.freeCashLamports()) / SOL > size + 0.5) {
+        if (w.net > 1.5 && size >= 0.03 && Number(state.freeCashLamports()) / SOL > size + 0.5) {
           orders.push({ side: 'buy', mint, quote_lamports: BigInt(Math.floor(size * SOL)), max_slippage_bps: 800 });
           m.adds++;
         }
@@ -146,7 +146,7 @@ await runBot({
 
     // ---- Guardrail probes: keep round-trip pace ----
     const elapsed = slot - firstSlot;
-    const paceTarget = Math.min(20, Math.floor(elapsed / 1500));
+    const paceTarget = Math.min(20, Math.floor(elapsed / 2500));
     const committed = state.committedPositionCount();
     if (soldMints.size + probePending.size < paceTarget && committed < state.hello.caps.max_open_positions) {
       let best: string | null = null, bestReal = 0;
@@ -180,14 +180,14 @@ await runBot({
         const s = stats.get(mint);
         if (!s || slot - s.lastTradeSlot > 3) continue;
         const w = windowFlow(s, slot, WINDOW);
-        if (w.net < 1.2 || w.buys < 5 || w.buyers < 5) continue;
+        if (w.net < 2.5 || w.buys < 8 || w.buyers < 8) continue;
         // Burst must still be accelerating, not fading: newer-half inflow
         // above older-half inflow.
         const newer = windowFlow(s, slot, WINDOW / 2).net;
         if (newer <= w.net - newer) continue;
         const now = priceOf(c);
         const old = s.prices.find((p) => p.slot > slot - WINDOW);
-        if (!old || old.price <= 0 || now / old.price < 1.12) continue;
+        if (!old || old.price <= 0 || now / old.price < 1.25) continue;
         const hi = Math.max(...s.prices.map((p) => p.price));
         if (now < hi * 0.95) continue;
         candidates.push({ mint, score: w.net * Math.min(2, now / old.price) });
